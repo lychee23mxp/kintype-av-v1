@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kinetic Type — Audio Reactive</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0c0c0c;--fg:#f2ede4;--accent:#ff2d00;--accent2:#00f0c0;--accent3:#ffe500;
+  --panel:#111111;--border:rgba(255,255,255,0.07);--muted:rgba(242,237,228,0.35);
+  --font:'Space Mono',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--font)}
+
+/* ── CANVAS ── */
+#stage{position:fixed;inset:0;z-index:0}
+
+/* ── TOP BAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:44px;z-index:50;
+  background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:0;
+}
+#topbar .brand{
+  padding:0 18px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;
+  opacity:.4;border-right:1px solid var(--border);height:100%;display:flex;align-items:center;
+  white-space:nowrap;
+}
+.tb-btn{
+  height:100%;padding:0 16px;font-family:var(--font);font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;background:none;border:none;border-right:1px solid var(--border);
+  color:var(--fg);cursor:pointer;transition:background .15s,color .15s;white-space:nowrap;
+}
+.tb-btn:hover{background:rgba(255,255,255,0.05)}
+.tb-btn.danger{color:var(--accent)}
+.tb-btn.active{background:var(--accent);color:#000}
+#beat-pills{display:flex;align-items:center;gap:8px;padding:0 14px;margin-left:auto;border-left:1px solid var(--border);height:100%}
+.pill{
+  padding:3px 9px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid var(--border);border-radius:1px;opacity:.3;transition:all .05s;
+}
+.pill.k{border-color:var(--accent)}
+.pill.b{border-color:var(--accent3)}
+.pill.s{border-color:var(--accent2)}
+.pill.k.lit{opacity:1;background:var(--accent);color:#000}
+.pill.b.lit{opacity:1;background:var(--accent3);color:#000}
+.pill.s.lit{opacity:1;background:var(--accent2);color:#000}
+#audio-btn{
+  height:100%;padding:0 18px;font-family:var(--font);font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;background:none;border:none;border-left:1px solid var(--border);
+  color:var(--accent);cursor:pointer;transition:background .15s;
+}
+#audio-btn:hover{background:rgba(255,45,0,.1)}
+#audio-btn.on{background:var(--accent);color:#000}
+
+/* ── RIGHT PANEL ── */
+#panel{
+  position:fixed;top:44px;right:0;bottom:0;width:234px;z-index:40;
+  background:var(--panel);border-left:1px solid var(--border);
+  overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.1) transparent;
+}
+#panel::-webkit-scrollbar{width:3px}
+#panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:2px}
+
+.section{border-bottom:1px solid var(--border);padding:10px 14px}
+.section-title{font-size:9px;letter-spacing:.15em;text-transform:uppercase;opacity:.35;margin-bottom:8px}
+
+/* sliders */
+.param{margin-bottom:10px}
+.param:last-child{margin-bottom:0}
+.param-header{display:flex;justify-content:space-between;margin-bottom:5px;font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.param-name{opacity:.5}
+.param-val{color:var(--fg);font-size:9px}
+.slider-wrap{position:relative;height:14px;display:flex;align-items:center}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:2px;
+  background:rgba(255,255,255,0.1);outline:none;border:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:10px;height:10px;background:var(--fg);
+  border-radius:50%;cursor:pointer;border:none;
+}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--accent)}
+.audio-indicator{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:0;
+  transition:opacity .05s;
+}
+.audio-indicator.active{opacity:1}
+
+/* beat energy bars */
+.energy-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.energy-label{font-size:8px;letter-spacing:.1em;text-transform:uppercase;width:36px;opacity:.4}
+.energy-track{flex:1;height:2px;background:rgba(255,255,255,0.08)}
+.energy-fill{height:100%;width:0%;transition:width .04s}
+.energy-fill.k{background:var(--accent)}
+.energy-fill.b{background:var(--accent3)}
+.energy-fill.s{background:var(--accent2)}
+.energy-fill.v{background:var(--fg)}
+
+/* quote input */
+#quote-area{
+  width:100%;background:rgba(0,0,0,.3);border:1px solid var(--border);
+  color:var(--fg);font-family:var(--font);font-size:10px;line-height:1.7;
+  padding:8px;resize:vertical;min-height:80px;outline:none;letter-spacing:.05em;
+}
+#quote-area:focus{border-color:rgba(255,255,255,0.2)}
+.btn-row{display:flex;gap:6px;margin-top:8px}
+.mini-btn{
+  flex:1;padding:6px 4px;font-family:var(--font);font-size:9px;letter-spacing:.1em;
+  text-transform:uppercase;background:rgba(255,255,255,0.05);border:1px solid var(--border);
+  color:var(--fg);cursor:pointer;transition:background .15s;
+}
+.mini-btn:hover{background:rgba(255,255,255,0.1)}
+.mini-btn.red{border-color:var(--accent);color:var(--accent)}
+.mini-btn.red:hover{background:var(--accent);color:#000}
+
+/* random set badge */
+#random-badge{
+  font-size:8px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent3);opacity:0;margin-top:6px;
+  transition:opacity .3s;text-align:center;
+}
+
+/* ── BOTTOM STATUS ── */
+#status{
+  position:fixed;bottom:0;left:0;right:234px;height:28px;z-index:40;
+  background:var(--panel);border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:20px;font-size:9px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+}
+.stat-item{display:flex;gap:6px;align-items:center}
+.stat-val{color:var(--fg);font-size:9px}
+
+/* ── MODAL: new quote ── */
+#modal-overlay{
+  position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);
+  display:none;align-items:center;justify-content:center;
+}
+#modal-overlay.open{display:flex}
+#modal{
+  background:var(--panel);border:1px solid rgba(255,255,255,0.12);
+  width:460px;max-width:90vw;padding:24px;
+}
+#modal h3{font-size:10px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:14px;opacity:.5}
+#modal-input{
+  width:100%;background:rgba(0,0,0,.4);border:1px solid var(--border);
+  color:var(--fg);font-family:var(--font);font-size:13px;line-height:1.8;
+  padding:10px;resize:vertical;min-height:100px;outline:none;
+}
+#modal-input:focus{border-color:rgba(255,255,255,0.25)}
+.modal-btns{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.modal-btn{
+  padding:7px 20px;font-family:var(--font);font-size:9px;letter-spacing:.12em;
+  text-transform:uppercase;background:none;border:1px solid var(--border);
+  color:var(--fg);cursor:pointer;
+}
+.modal-btn.confirm{background:var(--fg);color:#000;border-color:var(--fg)}
+.modal-btn:hover{opacity:.7}
+
+/* ── PERMISSION OVERLAY ── */
+#perm{
+  position:fixed;inset:0;z-index:300;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+}
+#perm h1{font-size:11px;letter-spacing:.2em;text-transform:uppercase;opacity:.6}
+#perm p{font-size:9px;letter-spacing:.08em;opacity:.3;text-align:center;max-width:280px;line-height:2}
+#perm-btn{
+  padding:10px 32px;font-family:var(--font);font-size:10px;letter-spacing:.15em;
+  text-transform:uppercase;background:var(--accent);border:none;color:#000;cursor:pointer;
+  margin-top:8px;
+}
+.pulsedot{
+  width:8px;height:8px;border-radius:50%;background:var(--accent);
+  animation:pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* ── BPM SECTION ── */
+.bpm-toggle-btn{
+  width:100%;padding:8px;font-family:var(--font);font-size:9px;letter-spacing:.14em;
+  text-transform:uppercase;background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);color:var(--muted);cursor:pointer;
+  transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.bpm-toggle-btn:hover{background:rgba(255,255,255,0.08);color:var(--fg)}
+.bpm-toggle-btn.active{background:rgba(255,45,0,.15);border-color:var(--accent);color:var(--accent)}
+.bpm-toggle-btn .dot{
+  width:6px;height:6px;border-radius:50%;background:currentColor;
+  transition:transform .1s;
+}
+.bpm-toggle-btn.active .dot{animation:bpm-dot var(--bpm-interval,0.5s) ease-in-out infinite}
+@keyframes bpm-dot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.8);opacity:.6}}
+
+.bpm-controls{margin-top:10px;display:none}
+.bpm-controls.show{display:block}
+
+.bpm-display{
+  display:flex;align-items:baseline;justify-content:center;gap:4px;
+  margin:10px 0 12px;
+}
+.bpm-number{
+  font-size:36px;font-weight:700;letter-spacing:-.02em;
+  color:var(--fg);line-height:1;transition:color .15s;
+}
+.bpm-number.flash{color:var(--accent)!important}
+.bpm-unit{font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.35}
+
+/* BPM tap button */
+.tap-btn{
+  width:100%;padding:10px;font-family:var(--font);font-size:9px;letter-spacing:.15em;
+  text-transform:uppercase;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  color:var(--fg);cursor:pointer;margin-bottom:10px;transition:background .05s;
+  position:relative;overflow:hidden;
+}
+.tap-btn:active{background:rgba(255,255,255,0.12)}
+.tap-btn::after{
+  content:'';position:absolute;inset:0;background:rgba(255,255,255,0.08);
+  transform:scaleX(0);transform-origin:left;transition:transform .08s;
+}
+.tap-btn.tapped::after{transform:scaleX(1)}
+
+/* BPM mode pills */
+.mode-row{display:flex;gap:4px;margin-bottom:10px}
+.mode-pill{
+  flex:1;padding:5px 2px;font-family:var(--font);font-size:8px;letter-spacing:.1em;
+  text-transform:uppercase;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;text-align:center;transition:all .15s;
+}
+.mode-pill:hover{color:var(--fg);background:rgba(255,255,255,0.08)}
+.mode-pill.active{background:rgba(255,45,0,.12);border-color:var(--accent);color:var(--accent)}
+
+/* BPM beat flash overlay on canvas */
+#bpm-flash{
+  position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:var(--accent);opacity:0;transition:opacity 0s;
+}
+
+/* Beat tick marks in BPM display */
+.beat-ticks{display:flex;justify-content:center;gap:4px;margin-bottom:8px}
+.tick{
+  width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.1);
+  transition:background .05s,transform .05s;
+}
+.tick.active{background:var(--accent);transform:scale(1.4)}
+</style>
+</head>
+<body>
+
+<!-- BPM Flash Overlay -->
+<div id="bpm-flash"></div>
+
+<!-- Permission Screen -->
+<div id="perm">
+  <div class="pulsedot"></div>
+  <h1>Kinetic Type — Audio Reactive</h1>
+  <p>Grant microphone access to enable beat detection.<br>
+  Use BlackHole or Loopback on Mac to route system audio.</p>
+  <button id="perm-btn" onclick="initAudio()">Enable Audio</button>
+  <p style="opacity:.2;font-size:8px;letter-spacing:.1em">OR</p>
+  <button class="modal-btn" onclick="document.getElementById('perm').style.display='none'">Skip — No Audio</button>
+</div>
+
+<!-- New Quote Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Enter your text</h3>
+    <textarea id="modal-input" placeholder="Type anything…&#10;Each line becomes a row of text."></textarea>
+    <div class="modal-btns">
+      <button class="modal-btn" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn confirm" onclick="applyQuote()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div class="brand">Kinetic Type</div>
+  <button class="tb-btn" onclick="openModal()">New Quote</button>
+  <button class="tb-btn" onclick="randomSet()">Random Set</button>
+  <button class="tb-btn" id="pause-btn" onclick="togglePause()">Pause</button>
+  <button class="tb-btn" onclick="toggleFullscreen()">Fullscreen</button>
+  <button class="tb-btn" id="bpm-topbtn" onclick="toggleBPMSection()">⏱ BPM Sync</button>
+  <div id="beat-pills">
+    <div class="pill k" id="pill-k">KICK</div>
+    <div class="pill b" id="pill-b">BASS</div>
+    <div class="pill s" id="pill-s">SNARE</div>
+  </div>
+  <button id="audio-btn" onclick="initAudio()">⬤ Audio Off</button>
+</div>
+
+<!-- Canvas -->
+<canvas id="stage"></canvas>
+
+<!-- Right Panel -->
+<div id="panel">
+
+  <!-- Audio Energy -->
+  <div class="section">
+    <div class="section-title">Audio Energy</div>
+    <div class="energy-row"><div class="energy-label">KICK</div><div class="energy-track"><div class="energy-fill k" id="ef-k"></div></div></div>
+    <div class="energy-row"><div class="energy-label">BASS</div><div class="energy-track"><div class="energy-fill b" id="ef-b"></div></div></div>
+    <div class="energy-row"><div class="energy-label">SNARE</div><div class="energy-track"><div class="energy-fill s" id="ef-s"></div></div></div>
+    <div class="energy-row"><div class="energy-label">VOL</div><div class="energy-track"><div class="energy-fill v" id="ef-v"></div></div></div>
+  </div>
+
+  <!-- BPM Sync -->
+  <div class="section" id="bpm-section">
+    <div class="section-title">BPM Movement</div>
+
+    <button class="bpm-toggle-btn" id="bpm-toggle" onclick="toggleBPM()">
+      <span class="dot"></span>
+      <span id="bpm-toggle-label">Enable BPM Sync</span>
+    </button>
+
+    <div class="bpm-controls" id="bpm-controls">
+
+      <div class="bpm-display">
+        <span class="bpm-number" id="bpm-num">120</span>
+        <span class="bpm-unit">bpm</span>
+      </div>
+
+      <div class="beat-ticks" id="beat-ticks">
+        <div class="tick" id="tick-0"></div>
+        <div class="tick" id="tick-1"></div>
+        <div class="tick" id="tick-2"></div>
+        <div class="tick" id="tick-3"></div>
+      </div>
+
+      <div class="param">
+        <div class="param-header">
+          <span class="param-name">BPM</span>
+          <span class="param-val" id="v-bpm">120</span>
+        </div>
+        <input type="range" id="s-bpm" min="0" max="300" step="1" value="120" oninput="setBPM(this.value)">
+      </div>
+
+      <button class="tap-btn" id="tap-btn" onclick="tapTempo()">TAP TEMPO</button>
+
+      <div class="param">
+        <div class="param-header">
+          <span class="param-name">FS Punch Amount</span>
+          <span class="param-val" id="v-bpm-amt">40</span>
+        </div>
+        <input type="range" id="s-bpm-amt" min="0" max="120" step="1" value="40" oninput="document.getElementById('v-bpm-amt').textContent=this.value; BPM.amount=+this.value">
+      </div>
+
+      <div class="param">
+        <div class="param-header">
+          <span class="param-name">Decay</span>
+          <span class="param-val" id="v-bpm-decay">0.85</span>
+        </div>
+        <input type="range" id="s-bpm-decay" min="0.5" max="0.99" step="0.01" value="0.85" oninput="document.getElementById('v-bpm-decay').textContent=(+this.value).toFixed(2); BPM.decay=+this.value">
+      </div>
+
+      <div class="section-title" style="margin-top:8px">Mode</div>
+      <div class="mode-row">
+        <div class="mode-pill active" onclick="setBPMMode('punch',this)">PUNCH</div>
+        <div class="mode-pill" onclick="setBPMMode('breathe',this)">BREATHE</div>
+        <div class="mode-pill" onclick="setBPMMode('strobe',this)">STROBE</div>
+        <div class="mode-pill" onclick="setBPMMode('spring',this)">SPRING</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Text / Quote -->
+  <div class="section">
+    <div class="section-title">Text Content</div>
+    <textarea id="quote-area" rows="4" placeholder="Type your text here…"></textarea>
+    <div class="btn-row">
+      <button class="mini-btn" onclick="applyFromPanel()">Apply</button>
+      <button class="mini-btn" onclick="loadRandomQuote()">Random</button>
+    </div>
+  </div>
+
+  <!-- Parameters -->
+  <div class="section">
+    <div class="section-title">Parameters</div>
+    <div id="random-badge">● Random set applied</div>
+
+    <!-- Font Size -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Font Size</span><span class="param-val" id="v-fs">60</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-fs" min="10" max="200" value="60" oninput="setParam('fs',this.value)">
+        <div class="audio-indicator" id="ai-fs"></div>
+      </div>
+    </div>
+
+    <!-- Line Height -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Line Height</span><span class="param-val" id="v-lh">1.2</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-lh" min="0.5" max="3" step="0.05" value="1.2" oninput="setParam('lh',this.value)">
+        <div class="audio-indicator" id="ai-lh"></div>
+      </div>
+    </div>
+
+    <!-- Letter Spacing -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Letter Spacing</span><span class="param-val" id="v-ls">0</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-ls" min="-10" max="60" value="0" oninput="setParam('ls',this.value)">
+        <div class="audio-indicator" id="ai-ls"></div>
+      </div>
+    </div>
+
+    <!-- Stroke Weight -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Stroke Weight</span><span class="param-val" id="v-sw">0</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-sw" min="0" max="8" step="0.1" value="0" oninput="setParam('sw',this.value)">
+        <div class="audio-indicator" id="ai-sw"></div>
+      </div>
+    </div>
+
+    <!-- Shapes Diversity -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Shapes Diversity</span><span class="param-val" id="v-sd">0.3</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-sd" min="0" max="1" step="0.01" value="0.3" oninput="setParam('sd',this.value)">
+        <div class="audio-indicator" id="ai-sd"></div>
+      </div>
+    </div>
+
+    <!-- Morphing Speed -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Morphing Speed</span><span class="param-val" id="v-ms">0.05</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-ms" min="0.001" max="0.3" step="0.001" value="0.05" oninput="setParam('ms',this.value)">
+        <div class="audio-indicator" id="ai-ms"></div>
+      </div>
+    </div>
+
+    <!-- Copies -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Copies</span><span class="param-val" id="v-cp">1</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-cp" min="1" max="8" step="1" value="1" oninput="setParam('cp',this.value)">
+        <div class="audio-indicator" id="ai-cp"></div>
+      </div>
+    </div>
+
+    <!-- Size Diversity -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Size Diversity</span><span class="param-val" id="v-szd">0</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-szd" min="0" max="1" step="0.01" value="0" oninput="setParam('szd',this.value)">
+        <div class="audio-indicator" id="ai-szd"></div>
+      </div>
+    </div>
+
+    <!-- Vertical Movement -->
+    <div class="param">
+      <div class="param-header"><span class="param-name">Vertical Movement</span><span class="param-val" id="v-vm">0</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="s-vm" min="0" max="100" value="0" oninput="setParam('vm',this.value)">
+        <div class="audio-indicator" id="ai-vm"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Sensitivity -->
+  <div class="section">
+    <div class="section-title">Audio Sensitivity</div>
+    <div class="param">
+      <div class="param-header"><span class="param-name">Kick Sens</span><span class="param-val" id="v-ks">0.45</span></div>
+      <input type="range" id="s-ks" min="0.1" max="0.9" step="0.01" value="0.45" oninput="updateSens()">
+    </div>
+    <div class="param">
+      <div class="param-header"><span class="param-name">Bass Sens</span><span class="param-val" id="v-bs2">0.35</span></div>
+      <input type="range" id="s-bs2" min="0.1" max="0.9" step="0.01" value="0.35" oninput="updateSens()">
+    </div>
+    <div class="param">
+      <div class="param-header"><span class="param-name">Snare Sens</span><span class="param-val" id="v-ss">0.40</span></div>
+      <input type="range" id="s-ss" min="0.1" max="0.9" step="0.01" value="0.40" oninput="updateSens()">
+    </div>
+  </div>
+
+</div>
+
+<!-- Status Bar -->
+<div id="status">
+  <div class="stat-item">LS <span class="stat-val" id="st-ls">0px</span></div>
+  <div class="stat-item">FS <span class="stat-val" id="st-fs">60px</span></div>
+  <div class="stat-item">COPIES <span class="stat-val" id="st-cp">1</span></div>
+  <div class="stat-item">MORPHING <span class="stat-val" id="st-ms">0.05</span></div>
+  <div class="stat-item" id="st-bpm-row" style="display:none">BPM <span class="stat-val" id="st-bpm">120</span></div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const PANEL_W = 234;
+
+let paused = false;
+
+// Parameters (base values from sliders)
+const P = {
+  fs:60, lh:1.2, ls:0, sw:0,
+  sd:0.3, ms:0.05, cp:1, szd:0, vm:0
+};
+
+// Audio-driven offsets (added on top of P)
+const A = {
+  ls:0, fs:0, sw:0, vm:0, sd:0
+};
+
+// Sensitivity thresholds
+const SENS = { k:0.45, b:0.35, s:0.40 };
+
+// Current text lines
+let lines = ['AaBbCc','DdEeFfGg','HhIiJiKk','LlMmNnOo','PpQqRrSs','TtUuVvWw','XxYyZz'];
+
+// Per-line oscillation offsets
+let lineOffsets = [];
+
+// Audio
+let audioCtx=null, analyser=null, freqBuf=null, timeBuf=null;
+let listening = false;
+let kickE=0, bassE=0, snareE=0, volE=0;
+let pkick=0, pbass=0, psnare=0;
+let kFlash=0, bFlash=0, sFlash=0;
+let kickBeat=false, bassBeat=false, snareBeat=false;
+
+// Beat history for adaptive threshold
+const HIST_LEN = 43;
+let kickHist = new Float32Array(HIST_LEN).fill(0);
+let bassHist  = new Float32Array(HIST_LEN).fill(0);
+let snareHist = new Float32Array(HIST_LEN).fill(0);
+let histIdx = 0;
+
+// Morphing state per line
+let morphTargets = [];
+let morphCurrent = [];
+
+// Quotes bank
+const QUOTES = [
+  ['Rhythm','Is Everything','In Motion','Feel The','Beat Inside','Your Soul','Dance Free'],
+  ['Typography','Moves Like','Sound Waves','Words Dance','Letters Sing','Shapes Speak','Art Lives'],
+  ['Design Is','Not Just What','It Looks Like','Design Is','How It Works','In Space','And Time'],
+  ['The Quick','Brown Fox','Jumps Over','The Lazy','Dog Every','Single Day','And Night'],
+  ['Audio Reactive','Kinetic Type','Reads Your','Music And','Transforms It','Into Moving','Visual Art'],
+];
+
+// ════════════════════════════════════════
+// RESIZE
+// ════════════════════════════════════════
+function resize(){
+  canvas.width = window.innerWidth - PANEL_W;
+  canvas.height = window.innerHeight;
+  initMorphTargets();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function initMorphTargets(){
+  morphTargets = lines.map((l,i)=>({
+    y: getLineY(i),
+    ls: P.ls,
+    fs: P.fs,
+    alpha: 1
+  }));
+  morphCurrent = morphTargets.map(t=>({...t}));
+  lineOffsets = lines.map((_,i)=> i * 0.7);
+}
+initMorphTargets();
+
+function getLineY(i){
+  const n = lines.length;
+  const usable = canvas.height - 100;
+  const spacing = usable / n * P.lh;
+  return 60 + spacing * i + spacing * 0.5;
+}
+
+// ════════════════════════════════════════
+// PARAMETERS
+// ════════════════════════════════════════
+function setParam(k, v){
+  P[k] = parseFloat(v);
+  document.getElementById('v-'+k).textContent = (+v).toFixed(k==='lh'||k==='ms'||k==='sd'||k==='szd'?2:0);
+  updateStatus();
+}
+
+function updateStatus(){
+  document.getElementById('st-ls').textContent = (P.ls+A.ls).toFixed(1)+'px';
+  document.getElementById('st-fs').textContent = (P.fs+A.fs).toFixed(0)+'px';
+  document.getElementById('st-cp').textContent = P.cp;
+  document.getElementById('st-ms').textContent = P.ms.toFixed(3);
+}
+
+function updateSens(){
+  SENS.k = parseFloat(document.getElementById('s-ks').value);
+  SENS.b = parseFloat(document.getElementById('s-bs2').value);
+  SENS.s = parseFloat(document.getElementById('s-ss').value);
+  document.getElementById('v-ks').textContent  = SENS.k.toFixed(2);
+  document.getElementById('v-bs2').textContent = SENS.b.toFixed(2);
+  document.getElementById('v-ss').textContent  = SENS.s.toFixed(2);
+}
+
+function syncSliders(){
+  for(const k of ['fs','lh','ls','sw','sd','ms','cp','szd','vm']){
+    const el = document.getElementById('s-'+k);
+    if(el){ el.value = P[k]; document.getElementById('v-'+k).textContent = (+P[k]).toFixed(k==='lh'||k==='ms'||k==='sd'||k==='szd'?2:0); }
+  }
+}
+
+// ════════════════════════════════════════
+// RANDOM SET
+// ════════════════════════════════════════
+function randomSet(){
+  P.fs  = rand(20, 100);
+  P.lh  = rand(0.7, 2.5, true);
+  P.ls  = rand(-2, 30);
+  P.sw  = rand(0, 4, true);
+  P.sd  = rand(0, 0.9, true);
+  P.ms  = rand(0.01, 0.2, true);
+  P.cp  = Math.round(rand(1, 5));
+  P.szd = rand(0, 0.8, true);
+  P.vm  = rand(0, 60);
+  syncSliders();
+  updateStatus();
+  const badge = document.getElementById('random-badge');
+  badge.style.opacity = '1';
+  setTimeout(()=>badge.style.opacity='0', 2000);
+}
+function rand(a,b,dec=false){ const v = a + Math.random()*(b-a); return dec ? +v.toFixed(3) : Math.round(v); }
+
+// ════════════════════════════════════════
+// QUOTE
+// ════════════════════════════════════════
+function openModal(){
+  document.getElementById('modal-input').value = lines.join('\n');
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+function applyQuote(){
+  const raw = document.getElementById('modal-input').value;
+  setLines(raw);
+  closeModal();
+}
+function applyFromPanel(){
+  const raw = document.getElementById('quote-area').value;
+  if(raw.trim()) setLines(raw);
+}
+function setLines(raw){
+  lines = raw.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+  if(!lines.length) lines = ['Type something'];
+  initMorphTargets();
+}
+function loadRandomQuote(){
+  const q = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+  lines = [...q];
+  document.getElementById('quote-area').value = lines.join('\n');
+  initMorphTargets();
+}
+
+// ════════════════════════════════════════
+// AUDIO INIT
+// ════════════════════════════════════════
+async function initAudio(){
+  if(listening) return;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 4096;  // higher resolution
+    analyser.smoothingTimeConstant = 0.75;
+    src.connect(analyser);
+    freqBuf = new Uint8Array(analyser.frequencyBinCount);
+    timeBuf = new Uint8Array(analyser.fftSize);
+    listening = true;
+    document.getElementById('audio-btn').textContent = '⬤ Listening';
+    document.getElementById('audio-btn').classList.add('on');
+    document.getElementById('perm').style.display = 'none';
+  } catch(e){
+    alert('Mic access denied. Please allow microphone and reload the page.\n\nTip: On Mac, open System Settings → Privacy & Security → Microphone.');
+  }
+}
+
+// ════════════════════════════════════════
+// BEAT DETECTION (adaptive + precise)
+// ════════════════════════════════════════
+function hz2bin(hz){ return Math.round(hz / (audioCtx.sampleRate / analyser.fftSize)); }
+
+function bandRMS(lo, hi){
+  const bLo = hz2bin(lo), bHi = Math.min(hz2bin(hi), freqBuf.length-1);
+  let sum = 0, n = bHi-bLo+1;
+  for(let i=bLo;i<=bHi;i++) sum += (freqBuf[i]/255)**2;
+  return Math.sqrt(sum/n);
+}
+
+function adaptiveThreshold(hist, multiplier){
+  const mean = hist.reduce((a,b)=>a+b,0)/hist.length;
+  return mean * multiplier;
+}
+
+function analyzeAudio(){
+  analyser.getByteFrequencyData(freqBuf);
+  analyser.getByteTimeDomainData(timeBuf);
+
+  // Sub-bass kick: 30-100 Hz (punchy thump)
+  const kickRaw  = bandRMS(30, 100);
+  // Bass: 80-250 Hz
+  const bassRaw  = bandRMS(80, 250);
+  // Snare presence: 2k-8kHz (snap/crack)
+  const snareRaw = bandRMS(2000, 8000);
+  // Overall
+  const volRaw   = bandRMS(20, 20000);
+
+  // Smooth energies
+  kickE  = kickE  * 0.7 + kickRaw  * 0.3;
+  bassE  = bassE  * 0.7 + bassRaw  * 0.3;
+  snareE = snareE * 0.7 + snareRaw * 0.3;
+  volE   = volE   * 0.8 + volRaw   * 0.2;
+
+  // Update history
+  kickHist[histIdx]  = kickRaw;
+  bassHist[histIdx]  = bassRaw;
+  snareHist[histIdx] = snareRaw;
+  histIdx = (histIdx+1) % HIST_LEN;
+
+  // Adaptive threshold: if current > mean * multiplier → beat
+  const kThresh = Math.max(SENS.k * 0.4, adaptiveThreshold(kickHist,  1.5 + (1-SENS.k)*2));
+  const bThresh = Math.max(SENS.b * 0.3, adaptiveThreshold(bassHist,  1.4 + (1-SENS.b)*2));
+  const sThresh = Math.max(SENS.s * 0.2, adaptiveThreshold(snareHist, 1.6 + (1-SENS.s)*2));
+
+  kickBeat  = kickRaw  > kThresh && kickRaw  > pkick  * 1.2;
+  bassBeat  = bassRaw  > bThresh && bassRaw  > pbass  * 1.15;
+  snareBeat = snareRaw > sThresh && snareRaw > psnare * 1.25;
+
+  // Exponential moving avg for prev (slower decay = better onset separation)
+  pkick  = pkick  * 0.85 + kickRaw  * 0.15;
+  pbass  = pbass  * 0.85 + bassRaw  * 0.15;
+  psnare = psnare * 0.85 + snareRaw * 0.15;
+
+  if(kickBeat)  kFlash = 1;
+  if(bassBeat)  bFlash = 1;
+  if(snareBeat) sFlash = 1;
+  kFlash  *= 0.8;
+  bFlash  *= 0.82;
+  sFlash  *= 0.78;
+
+  // Drive audio offsets
+  if(kickBeat){
+    A.ls = (Math.random()>.5?1:-1) * 10 + kickRaw * 20;
+    A.fs = kickRaw * 35;
+    A.sw = kickRaw * 3;
+  }
+  if(bassBeat){
+    A.ls = -(A.ls * 0.5) - bassRaw * 12;
+    A.vm = bassRaw * 40;
+  }
+  if(snareBeat){
+    A.ls += (Math.random()>.5?1:-1) * snareRaw * 20;
+    A.sd = snareRaw * 0.6;
+  }
+
+  // Smooth decay of audio offsets
+  A.ls *= 0.88;
+  A.fs *= 0.88;
+  A.sw *= 0.88;
+  A.vm *= 0.88;
+  A.sd *= 0.88;
+
+  // Clamp
+  A.ls = Math.max(-20, Math.min(20, A.ls));
+
+  updateUI_audio();
+}
+
+function updateUI_audio(){
+  document.getElementById('ef-k').style.width = (kickE*300).toFixed(1)+'%';
+  document.getElementById('ef-b').style.width = (bassE*300).toFixed(1)+'%';
+  document.getElementById('ef-s').style.width = (snareE*300).toFixed(1)+'%';
+  document.getElementById('ef-v').style.width = (volE*200).toFixed(1)+'%';
+
+  setLit('pill-k', kFlash>0.3, 'k');
+  setLit('pill-b', bFlash>0.3, 'b');
+  setLit('pill-s', sFlash>0.3, 's');
+
+  // Audio indicator dots on affected params
+  setAI('ai-ls', Math.abs(A.ls)>1);
+  setAI('ai-fs', A.fs>1);
+  setAI('ai-sw', A.sw>0.1);
+  setAI('ai-vm', A.vm>1);
+  setAI('ai-sd', A.sd>0.05);
+
+  updateStatus();
+}
+function setLit(id,on){ document.getElementById(id).classList.toggle('lit',on); }
+function setAI(id,on){ document.getElementById(id).classList.toggle('active',on); }
+
+// ════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════
+let t = 0;
+
+function lerp(a,b,s){ return a+(b-a)*s; }
+function easeOut(t){ return 1-(1-t)**3; }
+
+function draw(){
+  if(!paused) t += 0.01;
+  if(listening) analyzeAudio();
+  if(BPM.enabled) tickBPM();
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Background flash on beat
+  if(kFlash>0.05){
+    ctx.save();
+    ctx.globalAlpha = kFlash*0.07;
+    ctx.fillStyle='#ff2d00';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.restore();
+  }
+  if(sFlash>0.05){
+    ctx.save();
+    ctx.globalAlpha = sFlash*0.05;
+    ctx.fillStyle='#00f0c0';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.restore();
+  }
+
+  const n = lines.length;
+
+  for(let ci=0; ci<Math.max(1,P.cp); ci++){
+    const copyAlpha = ci===0 ? 1 : 0.15 / ci;
+    const copyOffX  = ci * 6;
+    const copyOffY  = ci * 4;
+
+    for(let i=0; i<n; i++){
+      const line = lines[i];
+      const phase = lineOffsets[i] + t * P.ms * 60;
+
+      // Compute effective FS with size diversity
+      const fsDiversity = P.szd * P.fs * 0.8 * Math.sin(phase*0.37+i*1.1);
+      const audioFS = (P.fs + A.fs + fsDiversity);
+      const bpmFS = BPM.enabled ? BPM.fsPunch * (1 + i * 0.05) : 0; // slight stagger per line
+      const effFS = Math.max(8, audioFS + bpmFS);
+
+      // Effective LS
+      const lsDiversity = P.sd * 15 * Math.sin(phase*0.5 + i*0.9);
+      const bpmLS = BPM.enabled ? BPM.lsPunch * (i % 2 === 0 ? 1 : -0.6) : 0;
+      const effLS = P.ls + A.ls + lsDiversity + bpmLS;
+
+      // Vertical movement + audio vm
+      const vmBase = P.vm * Math.sin(phase * 0.4 + i * 1.2);
+      const audioVM = A.vm * Math.sin(phase * 0.8 + i * 0.5);
+      const effY = getLineY(i) + vmBase + audioVM + copyOffY;
+
+      // Stroke weight
+      const effSW = Math.max(0, P.sw + A.sw);
+
+      // Opacity based on copy index
+      const alpha = copyAlpha;
+
+      drawLine(line, effFS, effLS, effY, effSW, alpha, copyOffX, i, phase);
+    }
+  }
+
+  // Waveform at bottom
+  if(listening && timeBuf){
+    drawWaveform();
+  }
+
+  requestAnimationFrame(draw);
+}
+
+function drawLine(text, fs, ls, y, sw, alpha, offX, lineIdx, phase){
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `${fs}px 'Space Mono', monospace`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f2ede4';
+  if(sw > 0.05){
+    ctx.strokeStyle = '#f2ede4';
+    ctx.lineWidth = sw;
+  }
+
+  // Measure total width for centering
+  let totalW = 0;
+  for(let ci=0; ci<text.length; ci++){
+    totalW += ctx.measureText(text[ci]).width + ls;
+  }
+  totalW -= ls;
+
+  let x = offX + (canvas.width - totalW) / 2;
+
+  for(let ci=0; ci<text.length; ci++){
+    const ch = text[ci];
+
+    // Per-character morph with shapes diversity
+    const cPhase = phase + ci * 0.3;
+    const morphX = P.sd * 8 * Math.sin(cPhase*1.1);
+    const morphY = P.sd * 6 * Math.cos(cPhase*0.9 + lineIdx);
+
+    ctx.save();
+    ctx.translate(x + morphX, y + morphY);
+
+    if(sw > 0.05) ctx.strokeText(ch, 0, 0);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+
+    x += ctx.measureText(ch).width + ls;
+  }
+
+  ctx.restore();
+}
+
+function drawWaveform(){
+  const W = canvas.width, H = 50;
+  const yBase = canvas.height - 40;
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.strokeStyle = '#ff2d00';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const step = W / timeBuf.length;
+  for(let i=0; i<timeBuf.length; i++){
+    const x = i * step;
+    const yy = yBase + ((timeBuf[i]/128)-1) * H;
+    i===0 ? ctx.moveTo(x,yy) : ctx.lineTo(x,yy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ════════════════════════════════════════
+// BPM SYNC ENGINE
+// ════════════════════════════════════════
+const BPM = {
+  enabled: false,
+  value: 120,
+  amount: 40,
+  decay: 0.85,
+  mode: 'punch',       // punch | breathe | strobe | spring
+  intervalId: null,
+  beatCount: 0,
+  fsPunch: 0,          // current extra fs from BPM
+  lsPunch: 0,
+  phase: 0,            // 0..1 within current beat
+  lastBeatTime: 0,
+  interval: 500,       // ms per beat = 60000/bpm
+  // tap tempo
+  taps: [],
+};
+
+function setBPM(val){
+  BPM.value = Math.max(0, Math.min(300, +val));
+  BPM.interval = BPM.value > 0 ? 60000 / BPM.value : 99999;
+  document.getElementById('v-bpm').textContent = BPM.value;
+  document.getElementById('bpm-num').textContent = BPM.value;
+  document.getElementById('s-bpm').value = BPM.value;
+  // Update CSS variable for dot animation
+  document.documentElement.style.setProperty('--bpm-interval', (BPM.interval/1000).toFixed(3)+'s');
+  if(BPM.enabled) restartBPMClock();
+  document.getElementById('st-bpm').textContent = BPM.value;
+}
+
+function setBPMMode(mode, el){
+  BPM.mode = mode;
+  document.querySelectorAll('.mode-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function toggleBPM(){
+  BPM.enabled = !BPM.enabled;
+  const btn = document.getElementById('bpm-toggle');
+  const label = document.getElementById('bpm-toggle-label');
+  if(BPM.enabled){
+    btn.classList.add('active');
+    label.textContent = 'BPM Active';
+    restartBPMClock();
+    document.getElementById('st-bpm-row').style.display = '';
+  } else {
+    btn.classList.remove('active');
+    label.textContent = 'Enable BPM Sync';
+    if(BPM.intervalId) clearInterval(BPM.intervalId);
+    BPM.fsPunch = 0;
+    BPM.lsPunch = 0;
+    document.getElementById('st-bpm-row').style.display = 'none';
+    resetTicks();
+  }
+}
+
+function toggleBPMSection(){
+  const btn = document.getElementById('bpm-topbtn');
+  const ctrl = document.getElementById('bpm-controls');
+  const isOpen = ctrl.classList.contains('show');
+  ctrl.classList.toggle('show', !isOpen);
+  btn.classList.toggle('active', !isOpen);
+  // Scroll panel to BPM section
+  if(!isOpen){
+    document.getElementById('bpm-section').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+}
+
+function restartBPMClock(){
+  if(BPM.intervalId) clearInterval(BPM.intervalId);
+  if(BPM.value === 0) return;
+  BPM.lastBeatTime = performance.now();
+  onBeat(); // fire immediately
+  BPM.intervalId = setInterval(()=>{
+    BPM.lastBeatTime = performance.now();
+    onBeat();
+  }, BPM.interval);
+}
+
+function onBeat(){
+  if(!BPM.enabled) return;
+  BPM.beatCount++;
+
+  // Flash the BPM number
+  const numEl = document.getElementById('bpm-num');
+  numEl.classList.add('flash');
+  setTimeout(()=>numEl.classList.remove('flash'), 80);
+
+  // Beat ticks (cycle through 4)
+  const tickIdx = (BPM.beatCount - 1) % 4;
+  resetTicks();
+  const tick = document.getElementById('tick-'+tickIdx);
+  if(tick){ tick.classList.add('active'); setTimeout(()=>tick.classList.remove('active'), 120); }
+
+  // Trigger font size punch based on mode
+  switch(BPM.mode){
+    case 'punch':
+      BPM.fsPunch = BPM.amount;
+      BPM.lsPunch = BPM.amount * 0.3;
+      // Flash overlay
+      flashOverlay(0.06);
+      break;
+    case 'breathe':
+      BPM.fsPunch = BPM.amount; // will breathe via phase
+      break;
+    case 'strobe':
+      BPM.fsPunch = BPM.amount * 1.5;
+      BPM.lsPunch = BPM.amount * 0.5;
+      flashOverlay(0.12);
+      break;
+    case 'spring':
+      BPM.fsPunch = BPM.amount * 1.2;
+      BPM.lsPunch = -BPM.amount * 0.2;
+      break;
+  }
+}
+
+function resetTicks(){
+  for(let i=0;i<4;i++){
+    const t = document.getElementById('tick-'+i);
+    if(t) t.classList.remove('active');
+  }
+}
+
+function flashOverlay(alpha){
+  const el = document.getElementById('bpm-flash');
+  el.style.transition = 'none';
+  el.style.opacity = alpha;
+  requestAnimationFrame(()=>{
+    el.style.transition = 'opacity 0.12s ease-out';
+    el.style.opacity = 0;
+  });
+}
+
+// TAP TEMPO
+function tapTempo(){
+  const now = performance.now();
+  BPM.taps.push(now);
+  // Only use last 6 taps
+  if(BPM.taps.length > 6) BPM.taps.shift();
+
+  const btn = document.getElementById('tap-btn');
+  btn.classList.add('tapped');
+  setTimeout(()=>btn.classList.remove('tapped'), 100);
+
+  if(BPM.taps.length >= 2){
+    let total = 0;
+    for(let i=1; i<BPM.taps.length; i++) total += BPM.taps[i] - BPM.taps[i-1];
+    const avgInterval = total / (BPM.taps.length - 1);
+    const detectedBPM = Math.round(60000 / avgInterval);
+    setBPM(Math.max(20, Math.min(300, detectedBPM)));
+  }
+
+  // Reset taps if idle > 2s
+  clearTimeout(BPM._tapReset);
+  BPM._tapReset = setTimeout(()=>{ BPM.taps = []; }, 2000);
+}
+
+// Called every frame to update BPM-driven values
+function tickBPM(){
+  if(!BPM.enabled || BPM.value === 0) return;
+
+  const now = performance.now();
+  const elapsed = now - BPM.lastBeatTime;
+  BPM.phase = Math.min(1, elapsed / BPM.interval);
+
+  switch(BPM.mode){
+    case 'punch':
+    case 'strobe':
+      // Decay from punch value
+      BPM.fsPunch *= BPM.decay;
+      BPM.lsPunch *= BPM.decay;
+      break;
+
+    case 'breathe':
+      // Smooth sine that peaks at beat and troughs halfway
+      BPM.fsPunch = BPM.amount * Math.pow(Math.sin(BPM.phase * Math.PI), 1.5);
+      BPM.lsPunch = BPM.amount * 0.2 * Math.sin(BPM.phase * Math.PI);
+      break;
+
+    case 'spring':
+      // Overshoot and spring back
+      const decay = Math.exp(-BPM.phase * 5 * (1 - BPM.decay + 0.01));
+      const osc = Math.cos(BPM.phase * Math.PI * 3);
+      BPM.fsPunch = BPM.amount * decay * Math.max(0, osc);
+      BPM.lsPunch = BPM.amount * 0.15 * decay * osc;
+      break;
+  }
+}
+
+// ────── init BPM controls open state ──────
+document.getElementById('bpm-controls').classList.add('show');
+setBPM(120);
+
+// ════════════════════════════════════════
+// CONTROLS
+// ════════════════════════════════════════
+function togglePause(){
+  paused = !paused;
+  document.getElementById('pause-btn').textContent = paused ? 'Resume' : 'Pause';
+  document.getElementById('pause-btn').classList.toggle('active', paused);
+}
+
+function toggleFullscreen(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+
+document.addEventListener('fullscreenchange',()=>{
+  setTimeout(resize,100);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT') return;
+  if(e.code==='Space'){ e.preventDefault(); togglePause(); }
+  if(e.code==='KeyR') randomSet();
+  if(e.code==='KeyN') openModal();
+});
+
+// Close modal on backdrop click
+document.getElementById('modal-overlay').addEventListener('click',e=>{
+  if(e.target===document.getElementById('modal-overlay')) closeModal();
+});
+
+// Init
+draw();
+updateStatus();
+</script>
+</body>
+</html>
